@@ -1,8 +1,8 @@
 # Claude proxy on Vercel
 
-LMRU serves the existing Anthropic proxy through the Vercel Node Function in
-`api/[...path].js`. It exposes `/api/health`, `/api/v1/models`, and
-`/api/v1/chat`. Vercel requests to chat are always required to authenticate;
+LMRU serves the existing Anthropic proxy through Vercel Node Functions in
+`api/` (the nested `/api/v1/*` routes have explicit function files). It exposes
+`/api/health`, `/api/v1/models`, and `/api/v1/chat`. Vercel requests to chat are always required to authenticate;
 there is no unauthenticated production fallback.
 
 ## Configure Vercel
