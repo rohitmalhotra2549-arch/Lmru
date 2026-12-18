@@ -329,6 +329,9 @@ export interface AnthropicConnection {
   status(): AnthropicConnectionStatus;
   verify(): Promise<AnthropicConnectionStatus>;
   setProxyUrl(url: string): Promise<AnthropicConnectionStatus>;
+  setClientAccessCode(value: string): Promise<boolean>;
+  clearClientAccessCode(): Promise<void>;
+  hasClientAccessCode(): Promise<boolean>;
 }
 
 /** Vector index abstraction — real math, no vectors until a model exists. */

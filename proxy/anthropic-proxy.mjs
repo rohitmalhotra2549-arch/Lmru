@@ -48,6 +48,8 @@ const API_KEY = (process.env.ANTHROPIC_API_KEY ?? '').trim();
 const PORT = Number(process.env.PORT ?? 8787);
 const HOST = process.env.HOST ?? '0.0.0.0';
 const CLIENT_TOKEN = (process.env.CLIENT_TOKEN ?? '').trim();
+// Vercel production functions must never become an unauthenticated paid proxy.
+const CLIENT_TOKEN_REQUIRED = Boolean(process.env.VERCEL) || Boolean(CLIENT_TOKEN);
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? '*')
   .split(',')
   .map((s) => s.trim())
@@ -192,6 +194,21 @@ function fail(res, status, code, message, origin) {
 }
 
 function readBody(req) {
+  // Vercel's Node functions may expose an already-parsed body; the standalone
+  // Node server instead provides a readable request stream.
+  if (req.body !== undefined) {
+    try {
+      const raw = typeof req.body === 'string' || Buffer.isBuffer(req.body)
+        ? String(req.body)
+        : JSON.stringify(req.body);
+      if (Buffer.byteLength(raw, 'utf8') > LIMITS.bodyBytes) {
+        return Promise.reject(Object.assign(new Error('payload_too_large'), { code: 'payload_too_large' }));
+      }
+      return Promise.resolve(raw);
+    } catch {
+      return Promise.reject(Object.assign(new Error('read_failed'), { code: 'bad_request' }));
+    }
+  }
   return new Promise((resolve, reject) => {
     let size = 0;
     let settled = false;
@@ -285,12 +302,19 @@ async function callAnthropic(payload, { stream = false } = {}) {
 async function handleHealth(res, origin) {
   let ids = [];
   let modelsError = null;
-  try {
-    ids = await listModels();
-  } catch (error) {
-    modelsError = error?.status === 401 || error?.status === 403 ? 'key_rejected' : 'models_unreachable';
+  let models = resolveModels(ids);
+  if (!API_KEY) {
+    modelsError = 'key_not_configured';
+  } else if (CLIENT_TOKEN_REQUIRED && !CLIENT_TOKEN) {
+    modelsError = 'client_auth_not_configured';
+  } else {
+    try {
+      ids = await listModels();
+      models = resolveModels(ids);
+    } catch (error) {
+      modelsError = error?.status === 401 || error?.status === 403 ? 'key_rejected' : 'models_unreachable';
+    }
   }
-  const models = resolveModels(ids);
   send(
     res,
     200,
@@ -299,6 +323,8 @@ async function handleHealth(res, origin) {
       service: 'lmru-anthropic-proxy',
       version: VERSION,
       keyConfigured: Boolean(API_KEY),
+      clientTokenRequired: CLIENT_TOKEN_REQUIRED,
+      clientTokenConfigured: Boolean(CLIENT_TOKEN),
       modelsError,
       models,
       time: new Date().toISOString(),
@@ -347,14 +373,17 @@ function validateChat(body) {
 }
 
 async function handleChat(req, res, origin, started) {
-  if (!API_KEY) {
-    return fail(res, 503, 'not_configured', 'The proxy has no Anthropic key configured.', origin);
+  if (CLIENT_TOKEN_REQUIRED && !CLIENT_TOKEN) {
+    return fail(res, 503, 'client_auth_not_configured', 'The proxy is missing its required client access code.', origin);
   }
-  if (CLIENT_TOKEN) {
+  if (CLIENT_TOKEN_REQUIRED) {
     const given = req.headers['x-lmru-client'];
     if (typeof given !== 'string' || given !== CLIENT_TOKEN) {
-      return fail(res, 401, 'client_unauthorized', 'A valid client token is required.', origin);
+      return fail(res, 401, 'client_unauthorized', 'A valid proxy access code is required.', origin);
     }
+  }
+  if (!API_KEY) {
+    return fail(res, 503, 'not_configured', 'The proxy has no Anthropic key configured.', origin);
   }
 
   let raw;
@@ -506,10 +535,14 @@ function log(route, status, started, extra = '') {
 /* server                                                              */
 /* ------------------------------------------------------------------ */
 
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
   const started = Date.now();
   const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
-  const ip = req.socket?.remoteAddress ?? 'unknown';
+  const forwarded = req.headers['x-forwarded-for'];
+  const ip = (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '')
+    || req.headers['x-real-ip']
+    || req.socket?.remoteAddress
+    || 'unknown';
   const url = new URL(req.url ?? '/', 'http://localhost');
 
   if (req.method === 'OPTIONS') {
@@ -538,7 +571,9 @@ const server = http.createServer(async (req, res) => {
       res.destroy();
     }
   }
-});
+}
+
+const server = http.createServer(handleRequest);
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   server.listen(PORT, HOST, () => {
@@ -548,4 +583,4 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
   });
 }
 
-export { server, resolveModels, bestOfFamily, validateChat };
+export { server, handleRequest, resolveModels, bestOfFamily, validateChat };

@@ -20,6 +20,7 @@ import {
   FileText,
   Hash,
   Loader2,
+  KeyRound,
   PlugZap,
   RefreshCw,
   ShieldCheck,
@@ -80,6 +81,9 @@ export default function AiProviders() {
   const [proxyDraft, setProxyDraft] = useState('');
   const [checkBusy, setCheckBusy] = useState(false);
   const [proxyBusy, setProxyBusy] = useState(false);
+  const [proxyAccessDraft, setProxyAccessDraft] = useState('');
+  const [proxyAccessSaved, setProxyAccessSaved] = useState(false);
+  const [proxyAccessBusy, setProxyAccessBusy] = useState(false);
 
   const load = useCallback(async () => {
     const [nextStatuses, nextCaps, nextFacts, nextSettings, nextUsage] = await Promise.all([
@@ -96,6 +100,7 @@ export default function AiProviders() {
     setUsage(nextUsage);
     const nextClaude = services.aiAnthropic.status();
     setClaude(nextClaude);
+    setProxyAccessSaved(await services.aiAnthropic.hasClientAccessCode());
     setProxyDraft((draft) => draft || (nextClaude.proxyUrl === '/api' ? '' : nextClaude.proxyUrl));
     setSemantic({
       available: services.embeddings.available(),
@@ -143,8 +148,40 @@ export default function AiProviders() {
     }
   };
 
+  const saveProxyAccessCode = async () => {
+    setProxyAccessBusy(true);
+    try {
+      await services.aiAnthropic.setClientAccessCode(proxyAccessDraft);
+      setProxyAccessSaved(true);
+      setProxyAccessDraft('');
+      toast('Proxy access code saved in Android secure storage.', 'success');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'The access code could not be saved.', 'error');
+    } finally {
+      setProxyAccessBusy(false);
+    }
+  };
+
+  const clearProxyAccessCode = async () => {
+    setProxyAccessBusy(true);
+    try {
+      await services.aiAnthropic.clearClientAccessCode();
+      setProxyAccessSaved(false);
+      setProxyAccessDraft('');
+      toast('Proxy access code removed from this device.', 'info');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'The access code could not be removed.', 'error');
+    } finally {
+      setProxyAccessBusy(false);
+    }
+  };
+
   /** The consent switch the prompt calls “Use Claude AI”. */
   const setClaudeConsent = async (on: boolean) => {
+    if (on && !proxyAccessSaved) {
+      toast('Save the proxy access code first. It is separate from the Anthropic API key.', 'error');
+      return;
+    }
     if (on && !claude.verified) {
       const checked = await services.aiAnthropic.verify();
       setClaude(checked);
@@ -301,7 +338,7 @@ export default function AiProviders() {
               on={claudeConsentOn}
               onChange={(value) => void setClaudeConsent(value)}
               label="Use Claude AI"
-              disabled={!claude.verified && !claudeConsentOn}
+              disabled={(!claude.verified || !proxyAccessSaved) && !claudeConsentOn}
             />
           </div>
           {!claude.verified && !claudeConsentOn && (
@@ -338,6 +375,38 @@ export default function AiProviders() {
                 {proxyBusy ? <Loader2 size={14} className="spin" /> : <PlugZap size={14} />}
                 Save
               </Button>
+            </div>
+            <div className="claude-proxy-access" style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+              <label className="li-label" htmlFor="claude-proxy-access-code">
+                Proxy access code
+              </label>
+              <p className="subtle" style={{ fontSize: 11, marginTop: 2, lineHeight: 1.5 }}>
+                This is a revocable passcode for your proxy, not your Anthropic API key. On Android it is stored in the device Keystore and is never bundled in the APK. Create a 32–128 character code in Vercel and set the same value as <code>CLIENT_TOKEN</code>.
+              </p>
+              <div className="claude-proxy-row">
+                <input
+                  id="claude-proxy-access-code"
+                  className="text-input"
+                  type="password"
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder={proxyAccessSaved ? 'Access code saved on this device' : 'Paste the Vercel CLIENT_TOKEN here'}
+                  value={proxyAccessDraft}
+                  onChange={(event) => setProxyAccessDraft(event.target.value)}
+                />
+                <Button variant="secondary" onClick={() => void saveProxyAccessCode()} disabled={proxyAccessBusy || proxyAccessDraft.trim().length < 32}>
+                  {proxyAccessBusy ? <Loader2 size={14} className="spin" /> : <KeyRound size={14} />}
+                  Save code
+                </Button>
+                {proxyAccessSaved && (
+                  <Button variant="secondary" onClick={() => void clearProxyAccessCode()} disabled={proxyAccessBusy} aria-label="Remove proxy access code">
+                    <Trash2 size={14} />
+                  </Button>
+                )}
+              </div>
+              {proxyAccessSaved && <span className="claude-ok"><CheckCircle2 size={13} /> Access code stored by Android Keystore</span>}
             </div>
             <div className="claude-proxy-actions">
               <Button variant="secondary" onClick={() => void checkClaude()} disabled={checkBusy}>

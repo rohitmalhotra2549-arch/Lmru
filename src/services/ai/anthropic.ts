@@ -25,8 +25,10 @@ import type { AiChatRequest, AiChatResult, AiProviderDescriptor } from '../../ty
 import type { ChatCompletionProvider } from '../interfaces';
 import { AiProviderError } from './providers';
 import { read, write } from '../local/storage';
+import { secureStorageBridge } from '../native/secureStorage';
 
 export const ANTHROPIC_STATE_KEY = 'ai.anthropic';
+const CLIENT_ACCESS_KEY = 'lmru.ai.proxy-client-token';
 
 /** Timeout and retry for a provider answer. Slower than a local rule answer, still bounded. */
 export const ANTHROPIC_RUN = { timeoutMs: 28_000, maxAttempts: 2, backoffMs: 400 };
@@ -129,6 +131,46 @@ export class AnthropicConnectionService {
     };
   }
 
+  /**
+   * Store the revocable proxy access code in Android Keystore-backed storage.
+   * It is never written to localStorage or bundled in the APK. Browser builds
+   * refuse storage rather than pretending a browser can protect a secret.
+   */
+  async setClientAccessCode(value: string): Promise<boolean> {
+    const token = value.trim();
+    if (!/^[A-Za-z0-9_-]{32,128}$/.test(token)) {
+      throw new AiProviderError('rejected', 'Use a 32–128 character access code made of letters, numbers, _ or -.', false);
+    }
+    const result = await secureStorageBridge.set(CLIENT_ACCESS_KEY, token);
+    if (!result.ok) throw new AiProviderError('unavailable', result.error.message, false);
+    return true;
+  }
+
+  async clearClientAccessCode(): Promise<void> {
+    const result = await secureStorageBridge.remove(CLIENT_ACCESS_KEY);
+    if (!result.ok && result.error.code !== 'not-found') {
+      throw new AiProviderError('unavailable', result.error.message, false);
+    }
+  }
+
+  async hasClientAccessCode(): Promise<boolean> {
+    const result = await secureStorageBridge.get(CLIENT_ACCESS_KEY);
+    if (!result.ok) return false;
+    return Boolean(result.data?.trim());
+  }
+
+  async requireClientAccessCode(): Promise<string> {
+    const result = await secureStorageBridge.get(CLIENT_ACCESS_KEY);
+    if (!result.ok || !result.data?.trim()) {
+      throw new AiProviderError(
+        'unavailable',
+        'Add the proxy access code in AI Providers before enabling Claude.',
+        false,
+      );
+    }
+    return result.data.trim();
+  }
+
   /** Change the proxy URL (non-secret). Clears the previous verification. */
   async setProxyUrl(url: string): Promise<AnthropicStatus> {
     const current = this.get();
@@ -175,6 +217,8 @@ export class AnthropicConnectionService {
         const data = (await response.json()) as {
           ok?: boolean;
           keyConfigured?: boolean;
+          clientTokenRequired?: boolean;
+          clientTokenConfigured?: boolean;
           models?: { quick?: string | null; detailed?: string | null; explore?: string | null };
           modelsError?: string | null;
         };
@@ -182,9 +226,13 @@ export class AnthropicConnectionService {
           const reason =
             data.keyConfigured === false
               ? 'The proxy is running but has no Anthropic key configured.'
-              : data.modelsError === 'key_rejected'
-                ? 'The proxy’s Anthropic key was rejected.'
-                : 'The proxy could not reach Anthropic.';
+              : data.clientTokenRequired && !data.clientTokenConfigured
+                ? 'The proxy is missing its required access-code configuration.'
+                : data.modelsError === 'client_auth_not_configured'
+                  ? 'The proxy is missing its required access-code configuration.'
+                  : data.modelsError === 'key_rejected'
+                    ? 'The proxy’s Anthropic key was rejected.'
+                    : 'The proxy could not reach Anthropic.';
           next = { ...current, verified: false, lastError: reason };
         } else {
           const models = {
@@ -275,6 +323,7 @@ export class AnthropicChatProvider implements ChatCompletionProvider {
       throw new AiProviderError('unavailable', 'Claude is not configured. Nothing was sent anywhere.', false);
     }
     const base = proxyBase(state);
+    const clientAccessCode = await this.connection.requireClientAccessCode();
     const system = request.messages
       .filter((m) => m.role === 'system')
       .map((m) => m.content)
@@ -288,7 +337,11 @@ export class AnthropicChatProvider implements ChatCompletionProvider {
     try {
       response = await fetch(`${base}/v1/chat`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json',
+          'x-lmru-client': clientAccessCode,
+        },
         body: JSON.stringify({
           system,
           messages,
