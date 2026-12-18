@@ -1,0 +1,17 @@
+{
+  "appId": "com.letmeremindyou.app",
+  "appName": "Let Me Remind You",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#070b16",
+    "webContentsDebuggingEnabled": false,
+    "captureInput": true,
+    "initialFocus": false
+  }
+}

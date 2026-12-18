@@ -1,0 +1,25 @@
+ext {
+    biometricVersion = '1.1.0'
+    minSdkVersion = 23
+    compileSdkVersion = 35
+    targetSdkVersion = 35
+    androidxActivityVersion = '1.9.2'
+    androidxAppCompatVersion = '1.7.0'
+    androidxCoordinatorLayoutVersion = '1.2.0'
+    androidxCoreVersion = '1.15.0'
+    androidxFragmentVersion = '1.8.4'
+    coreSplashScreenVersion = '1.0.1'
+    androidxWebkitVersion = '1.12.1'
+    junitVersion = '4.13.2'
+    androidxJunitVersion = '1.2.1'
+    androidxEspressoCoreVersion = '3.6.1'
+    cordovaAndroidVersion = '10.1.1'
+    // v1.7 — ML Kit text recognition (bundled Latin model) and its Task support.
+    mlkitTextRecognitionVersion = '16.0.1'
+    playServicesTasksVersion = '18.1.0'
+    // v1.8 — Vosk offline speech engine (model files are installed separately).
+    voskVersion = '0.3.75'
+    // v1.9 — WorkManager for deferrable, persistent maintenance work. Not a timer:
+    // reminders stay on AlarmManager, WorkManager handles retryable jobs.
+    workManagerVersion = '2.9.1'
+}

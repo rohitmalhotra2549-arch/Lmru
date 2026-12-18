@@ -1,0 +1,36 @@
+/* App-specific layout. The design system lives in index.css. */
+
+.app-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-content.with-nav {
+  /* keep the last content comfortable above the sticky nav */
+  padding-bottom: 0;
+}
+
+/*
+ * The <main> landmark added in v1.5 sits between the column and the screen.
+ * It has to continue the flex chain — `flex: 1; min-height: 0` — or the screen
+ * inside it grows to its content height and the bottom of a long page becomes
+ * unreachable (found by a real-coordinate click in qa-release, where the
+ * Settings row under a banner could not be tapped).
+ */
+.app-content > main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Buttons that are also cards (e.g. Home's quick search row). */
+button.card {
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
+}

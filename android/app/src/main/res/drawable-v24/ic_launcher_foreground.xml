@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  LMRU launcher foreground (adaptive icon, Android 8+).
+
+  The mark is the app's own: the blue→violet rounded square from the splash
+  screen with the bell glyph that appears in the header. The artwork stays inside
+  the 66dp safe zone so no launcher mask crops it.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Rounded square, brand gradient (#4f7cff → #8b5cf6) -->
+    <path android:pathData="M38,26 H70 A12,12 0 0 1 82,38 V70 A12,12 0 0 1 70,82 H38 A12,12 0 0 1 26,70 V38 A12,12 0 0 1 38,26 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="30"
+                android:startY="30"
+                android:endX="80"
+                android:endY="80">
+                <item android:offset="0" android:color="#FF4F7CFF" />
+                <item android:offset="1" android:color="#FF8B5CF6" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Bell body -->
+    <path
+        android:pathData="M42,62 C42,62 44.6,58.6 44.6,51.4 C44.6,45.6 48.8,41.4 54,41.4 C59.2,41.4 63.4,45.6 63.4,51.4 C63.4,58.6 66,62 66,62 Z"
+        android:fillColor="#FFFFFFFF" />
+    <!-- Clapper -->
+    <path
+        android:pathData="M51.2,65.4 A2.9,2.9 0 0 0 56.8,65.4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round" />
+    <!-- Two "ring" arcs, the same gesture as the header icon -->
+    <path
+        android:pathData="M38.6,48.4 C38.6,43.4 40.4,38.8 43,35.2"
+        android:strokeColor="#CCFFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M69.4,48.4 C69.4,43.4 67.6,38.8 65,35.2"
+        android:strokeColor="#CCFFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round" />
+</vector>

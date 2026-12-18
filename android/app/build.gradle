@@ -1,0 +1,161 @@
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+
+/**
+ * Release signing is read from `keystore.properties`, which is NOT in the
+ * repository (see docs/RELEASE-READINESS.md). When the file is absent the
+ * release build still runs and produces an unsigned APK — it just cannot be
+ * published, and the build log says so. Nothing is ever signed with a
+ * checked-in debug key by accident.
+ *
+ * Declared at project scope (not inside `android {}`) so the task-graph warning
+ * at the bottom of this file can see it.
+ */
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def hasReleaseSigning = keystorePropertiesFile.exists()
+if (hasReleaseSigning) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
+android {
+    namespace "com.letmeremindyou.app"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.letmeremindyou.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // Version policy: versionCode increments for every uploaded build,
+        // versionName follows the app's own phase numbering.
+        // v2.6.0-dev is Prompt 30: optional, consent-gated Claude answers
+        // grounded in retrieved records; no provider key is shipped in the app.
+        versionCode 8
+        versionName "2.6.0-dev"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // P25b — the artefact offered for install is for phones, so it ships only
+        // the ABIs a phone actually has. The universal build also carried x86 and
+        // x86_64 copies of the 11 MB ML Kit OCR pipeline and the 10 MB Vosk engine
+        // (emulator-only), which was most of why it was 86 MB. Dropping them takes
+        // ~40 MB off without touching a line of app code.
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // Kotlin source lives beside the generated Java so the whole native
+    // surface stays in one readable place.
+    kotlinOptions {
+        jvmTarget = '21'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            // Live reload / WebView debugging never ship: the dev config lives
+            // in capacitor.config.dev.json and is only used with --config.
+            applicationIdSuffix ''
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+            // No debug symbols and no debuggable WebView in a release build.
+            debuggable false
+            jniDebuggable false
+            renderscriptDebuggable false
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+    // v1.7 — on-device text recognition. The Latin model is bundled in the APK,
+    // so recognition works with no network, no key and no account. Play Services
+    // is not required for the bundled model.
+    implementation "com.google.mlkit:text-recognition:$mlkitTextRecognitionVersion"
+    // ML Kit returns a Task; this lets the bridge wait for it on a worker thread
+    // instead of inventing its own callback plumbing.
+    implementation "com.google.android.gms:play-services-tasks:$playServicesTasksVersion"
+    // v1.8 — offline speech recognition. The engine is bundled; the acoustic model
+    // is a separate download the user consents to, and recognition itself never
+    // touches the network.
+    implementation "com.alphacephei:vosk-android:$voskVersion"
+    // v1.9 — WorkManager: deferrable, retryable maintenance jobs (schedule re-arm,
+    // integrity check, missed-reminder sweep). Reminders themselves stay on
+    // AlarmManager — WorkManager is never used as an exact-time alarm.
+    implementation "androidx.work:work-runtime-ktx:$workManagerVersion"
+
+    // v2.0 — BiometricPrompt. androidx rather than the platform class so API 23
+    // devices get a real prompt instead of nothing: LMRU never draws its own.
+    implementation "androidx.biometric:biometric:$biometricVersion"
+    // Coroutines are not used; the bridge is intentionally plain callbacks so
+    // there is no hidden background work anywhere in the native layer.
+}
+
+apply from: 'capacitor.build.gradle'
+
+/**
+ * Print an unmistakable warning when a release build is attempted without a
+ * signing configuration, so nobody mistakes an unsigned APK for a publishable
+ * one.
+ */
+gradle.taskGraph.whenReady { graph ->
+    if (!hasReleaseSigning && graph.allTasks.any { it.name.toLowerCase().contains('release') }) {
+        logger.warn('')
+        logger.warn('  ⚠  No android/keystore.properties found.')
+        logger.warn('     The release APK will be UNSIGNED and cannot be published.')
+        logger.warn('     See docs/RELEASE-READINESS.md → "Release build".')
+        logger.warn('')
+    }
+}
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+// javac runs in its own small JVM: on a low-memory machine the Gradle daemon
+// must not have to hold the compiler's working set at the same time.
+tasks.withType(JavaCompile).configureEach {
+    options.fork = true
+    options.forkOptions.memoryMaximumSize = '320m'
+}

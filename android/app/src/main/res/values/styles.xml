@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Base application theme. -->
+    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+        <!-- Customize your theme here. -->
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+    </style>
+
+    <!--
+      The theme the WebView runs under.
+
+      · dark UI: the app is dark navy/charcoal, so the light/dark flag is pinned
+        rather than following the system, otherwise a light system theme puts
+        dark icons on a near-black bar;
+      · status and navigation bars match the app background (no seam);
+      · `windowBackground` is the app colour, so the frame between the splash
+        and the first paint is not a white flash.
+    -->
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+        <item name="android:windowBackground">@color/lmru_background</item>
+        <item name="android:statusBarColor">@color/lmru_status_bar</item>
+        <item name="android:navigationBarColor">@color/lmru_nav_bar</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+
+
+    <!--
+      Launch theme: the brand background with the LMRU splash lockup, drawn by
+      the system before the WebView paints anything. `postSplashScreenTheme`
+      hands over to the normal theme so the app can take over.
+    -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">@color/lmru_background</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+</resources>

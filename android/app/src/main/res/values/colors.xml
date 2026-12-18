@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- LMRU design tokens, mirrored from src/index.css -->
+    <color name="lmru_background">#070B16</color>
+    <color name="lmru_surface">#11172A</color>
+    <color name="lmru_blue">#4F7CFF</color>
+    <color name="lmru_violet">#8B5CF6</color>
+
+    <!-- System bars use the app background so there is no seam at the edges.
+         On Android 15+ (targetSdk 35) the system draws edge-to-edge and these
+         are best-effort for older versions; the layout already pads itself with
+         env(safe-area-inset-*) either way. -->
+    <color name="lmru_status_bar">#070B16</color>
+    <color name="lmru_nav_bar">#070B16</color>
+
+    <!-- Referenced by AppTheme; kept so the AppCompat base theme resolves. -->
+    <color name="colorPrimary">#4F7CFF</color>
+    <color name="colorPrimaryDark">#070B16</color>
+    <color name="colorAccent">#8B5CF6</color>
+</resources>

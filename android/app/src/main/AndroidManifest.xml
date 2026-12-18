@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      Permissions, and the reason each one exists.
+
+      Every entry below is a *runtime* permission: Android shows the dialog, the
+      user decides, and the app asks only when that feature is tapped (see
+      `src/services/native/permissions.ts` → FEATURE_PERMISSIONS). Nothing is
+      requested during onboarding.
+
+      Deliberately absent:
+        • MANAGE_EXTERNAL_STORAGE — never. Documents are read through the
+          Storage Access Framework, which needs no storage permission at all.
+        • READ_EXTERNAL_STORAGE / WRITE_EXTERNAL_STORAGE — the media picker and
+          SAF cover both, without a library-wide grant.
+        • QUERY_ALL_PACKAGES, ACCESS_FINE_LOCATION, READ_SMS, READ_CALL_LOG —
+          the app has no feature that would need them.
+        • SCHEDULE_EXACT_ALARM — reminders use inexact alarms on purpose.
+    -->
+
+    <!-- Photos / videos / audio. Android 13+ scoped media permissions only. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!--
+      Android 14+: the "Select photos" option. Declaring this is what lets the OS
+      keep a partial grant stable across restarts, and what lets the app tell a
+      subset apart from a refusal. It grants nothing on its own.
+    -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+
+    <!-- Contacts and calendar: each is its own workflow, asked for on action. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
+    <!-- Microphone: only while a recording or dictation the user started runs. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Notifications: runtime permission from Android 13. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Re-arms the user's own reminder alarms after a reboot; no runtime dialog. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- The WebView loads the bundled app; INTERNET is used only by the dev
+         live-reload configuration and by nothing in the production build. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme"
+        android:enableOnBackInvokedCallback="false"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config">
+
+        <!--
+          Two release-hardening attributes above, and why:
+
+          · `android:usesCleartextTraffic="false"` plus
+            `@xml/network_security_config` — the app is local-first and its own
+            assets are served from the WebView's https://localhost origin, so
+            there is no legitimate plain-HTTP traffic. Refusing cleartext means a
+            future mistake cannot silently send a request in the clear.
+
+          · `android:windowSoftInputMode="adjustResize"` — the layout is built
+            around `env(safe-area-inset-*)` and a fixed bottom nav; without
+            adjustResize the on-screen keyboard covers the composer instead of
+            resizing the WebView.
+
+          Auto-backup is off: the app's records live in the WebView's local
+          storage and the secure store lives behind a Keystore key that cannot
+          leave the device. A backup would either be useless or misleading, and
+          the app offers its own explicit export instead.
+        -->
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize"
+            android:screenOrientation="unspecified">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+
+        <!-- The only component that runs while the app is closed. -->
+        <receiver
+            android:name=".receivers.AlarmReceiver"
+            android:exported="false" />
+
+        <!-- Reminder notification buttons: snooze and done, handled natively. -->
+        <receiver
+            android:name=".receivers.NotificationActionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".receivers.BootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <!-- A changed clock or time zone changes when "10:00" is, so the
+                     stored alarms are re-armed from the same ledger. -->
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+
+</manifest>

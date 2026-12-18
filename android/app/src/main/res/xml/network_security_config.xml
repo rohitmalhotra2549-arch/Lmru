@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Network security configuration — release hardening (v1.5).
+
+  LMRU is local-first. In a production build the WebView loads the app from its
+  own bundled assets over https://localhost, and no other host is contacted:
+  there is no sync, no telemetry, no AI provider and no analytics.
+
+  Therefore:
+    · cleartext (plain HTTP) is refused for every domain, including user-added
+      certificate authorities — a stray http:// link cannot be followed by the
+      app itself;
+    · user-installed CAs are not trusted for app traffic (a debug build of a
+      future version can opt in explicitly if a proxy is ever needed).
+
+  This is a *ceiling*, not a claim: it does not prove nothing is sent — the
+  static asset route and the QA network assertions do that. See
+  docs/PRIVACY-AND-DATA-FLOW.md.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

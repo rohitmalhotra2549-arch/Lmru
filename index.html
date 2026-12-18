@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!--
+      viewport-fit=cover is required for env(safe-area-inset-*) to resolve to
+      anything but 0 on a notched phone, which the layout already uses for the
+      bottom nav, the capture button and the toasts.
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#070b16" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Let Me Remind You — a local-first memory and reminder app. Everything stays on your device."
+    />
+    <!-- Android WebView: no format detection surprises on phone numbers/dates. -->
+    <meta name="format-detection" content="telephone=no" />
+    <title>Let Me Remind You</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

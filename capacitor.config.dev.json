@@ -1,0 +1,15 @@
+{
+  "appId": "com.letmeremindyou.app",
+  "appName": "Let Me Remind You",
+  "webDir": "dist",
+  "server": {
+    "url": "http://10.0.2.2:5173",
+    "cleartext": true,
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#070b16",
+    "webContentsDebuggingEnabled": true
+  }
+}

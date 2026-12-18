@@ -1,0 +1,370 @@
+/*
+ * Audio intelligence (v1.8).
+ *
+ * Two screens: the audio library and the transcript review screen. They reuse
+ * the documents sheet (cards, chips, groups, notices) so the app keeps one
+ * visual language; everything new is scoped to .audio-screen / .audio-detail.
+ * No global selectors, no new colours — only the design tokens in index.css.
+ */
+
+@import './documents.css';
+
+.audio-screen .screen-body,
+.audio-detail .screen-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+/* ---------- recording card ---------- */
+
+.audio-recording {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-color: rgba(255, 92, 122, 0.35);
+  background: rgba(255, 92, 122, 0.06);
+}
+
+.audio-recording-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.audio-rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff5c7a;
+  animation: audio-pulse 1.4s ease-in-out infinite;
+}
+
+.audio-rec-dot.is-paused {
+  background: var(--text-faint, #6b7280);
+  animation: none;
+}
+
+@keyframes audio-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.audio-recording-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.audio-meter {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.audio-meter span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7b7bff, #33d6a6);
+  transition: width 120ms linear;
+}
+
+/* ---------- list of recordings ---------- */
+
+.audio-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.audio-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-lg, 16px);
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+
+.audio-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.audio-row-title {
+  font-size: 14px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.audio-row-meta {
+  font-size: 11.5px;
+}
+
+.audio-row-note {
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.audio-row-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--text-dim, #9aa0aa);
+}
+
+/* ---------- progress (shared by library + review screen) ---------- */
+
+.audio-progress {
+  position: relative;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.audio-progress span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: var(--accent, #7b7bff);
+  transition: width 160ms linear;
+}
+
+/* ---------- model sheet ---------- */
+
+.audio-model-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+
+.audio-model-row:first-child {
+  border-top: 0;
+}
+
+.audio-model-row div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.audio-model-row strong {
+  display: block;
+  font-size: 13px;
+}
+
+.audio-model-row span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-dim, #9aa0aa);
+  word-break: break-all;
+}
+
+/* ---------- review screen ---------- */
+
+.audio-player {
+  width: 100%;
+  border-radius: 12px;
+}
+
+.audio-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+
+.audio-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.transcript-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.transcript-row {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+  border: 1px solid transparent;
+}
+
+.transcript-row.is-current {
+  border-color: rgba(123, 123, 255, 0.55);
+  background: rgba(123, 123, 255, 0.1);
+}
+
+.transcript-row.is-failed {
+  border-color: rgba(255, 92, 122, 0.35);
+}
+
+.transcript-time {
+  flex: 0 0 auto;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent, #7b7bff);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.transcript-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.transcript-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.transcript-failed {
+  margin: 0;
+  font-size: 12px;
+  color: #ff8fa3;
+}
+
+.transcript-original {
+  margin: 0;
+  font-size: 11.5px;
+  font-style: italic;
+}
+
+.transcript-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.transcript-actions button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 11.5px;
+  color: var(--accent, #7b7bff);
+  cursor: pointer;
+}
+
+.transcript-actions button.is-danger {
+  color: #ff8fa3;
+}
+
+.transcript-confidence {
+  font-size: 11px;
+  color: var(--text-faint, #6b7280);
+}
+
+/* ---------- AI proposals ---------- */
+
+.proposal-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.proposal-row {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+
+.proposal-row.needs-review {
+  border-color: rgba(255, 196, 92, 0.4);
+  background: rgba(255, 196, 92, 0.07);
+}
+
+.proposal-select {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.proposal-select input {
+  margin-top: 2px;
+  accent-color: var(--accent, #7b7bff);
+}
+
+.proposal-kind {
+  font-style: normal;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-faint, #6b7280);
+}
+
+.proposal-quote {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-dim, #9aa0aa);
+  word-break: break-word;
+}
+
+.proposal-review {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #ffc45c;
+}
