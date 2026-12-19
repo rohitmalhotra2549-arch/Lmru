@@ -8,10 +8,9 @@ import com.getcapacitor.BridgeActivity;
 /**
  * The Android entry point.
  *
- * Its whole job is to register the single native plugin before the WebView
- * loads, so the React layer can prove the bridge exists instead of assuming it —
- * plus the one window flag that has to be owned by the activity rather than by
- * the plugin (v2.0): FLAG_SECURE.
+ * The native plugin is discovered from capacitor.plugins.json during BridgeActivity
+ * startup; this activity owns the one window flag that has to live here rather
+ * than in the plugin (v2.0): FLAG_SECURE.
  *
  * FLAG_SECURE is deliberately off by default. Turning it on means Android
  * refuses to put this window in a screenshot, a screen recording or the
@@ -24,7 +23,6 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(LmruNativePlugin.class);
         super.onCreate(savedInstanceState);
     }
 

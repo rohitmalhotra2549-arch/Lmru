@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "cap:sync:android": "cap sync android && node scripts/register-native-plugin.mjs",
     "lint": "oxlint",
     "preview": "vite preview"
   },

@@ -24,6 +24,7 @@ const ROOT = process.cwd();
 const TS_DIR = path.join(ROOT, 'src/services/native');
 const KOTLIN_DIR = path.join(ROOT, 'android/app/src/main/java/com/letmeremindyou/app');
 const MANIFEST = path.join(ROOT, 'android/app/src/main/AndroidManifest.xml');
+const CAPACITOR_PLUGIN_MANIFEST = path.join(ROOT, 'android/app/src/main/assets/capacitor.plugins.json');
 
 const failures = [];
 const notes = [];
@@ -191,12 +192,14 @@ for (const required of REQUIRED_KOTLIN) {
   if (!present.has(required)) fail(`missing native source: ${required}`);
 }
 
-const mainActivity = await readFile(path.join(KOTLIN_DIR, 'MainActivity.java'), 'utf8');
-if (!/registerPlugin\(\s*LmruNativePlugin\.class\s*\)/.test(mainActivity)) {
-  fail('MainActivity does not register LmruNativePlugin — the bridge would never be available');
-}
-if (mainActivity.indexOf('registerPlugin') > mainActivity.indexOf('super.onCreate')) {
-  fail('MainActivity registers the plugin after super.onCreate — the WebView would load without it');
+try {
+  const pluginManifest = JSON.parse(await readFile(CAPACITOR_PLUGIN_MANIFEST, 'utf8'));
+  if (!Array.isArray(pluginManifest) || !pluginManifest.some((plugin) =>
+    plugin?.classpath === 'com.letmeremindyou.app.LmruNativePlugin')) {
+    fail('capacitor.plugins.json does not register LmruNativePlugin — the Android bridge would be unavailable');
+  }
+} catch {
+  fail('capacitor.plugins.json is missing or invalid — the Android bridge would be unavailable');
 }
 
 const manifestChecks = [
