@@ -29,8 +29,8 @@ android {
         // versionName follows the app's own phase numbering.
         // v2.6.0-dev is Prompt 30: optional, consent-gated Claude answers
         // grounded in retrieved records; no provider key is shipped in the app.
-        versionCode 8
-        versionName "2.6.0-dev"
+        versionCode 9
+        versionName "2.6.1-dev"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // P25b — the artefact offered for install is for phones, so it ships only
         // the ABIs a phone actually has. The universal build also carried x86 and

@@ -35,6 +35,8 @@ interface CapacitorLike {
   isNativePlatform?: () => boolean;
   getPlatform?: () => string;
   registerPlugin?: (name: string) => Record<string, (...args: unknown[]) => unknown>;
+  Plugins?: Record<string, Record<string, (...args: unknown[]) => unknown>>;
+  PluginHeaders?: Array<{ name?: string }>;
 }
 
 interface LoadedBridge {
@@ -44,6 +46,18 @@ interface LoadedBridge {
 }
 
 let cached: LoadedBridge | null | undefined;
+let bridgeLoadError: string | null = null;
+
+/** Clear the cached miss so Native capabilities can perform a real re-check. */
+export function resetNativeBridgeCache(): void {
+  cached = undefined;
+  bridgeLoadError = null;
+}
+
+function errorText(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  return raw.replace(/[\\r\\n]+/g, ' ').slice(0, 220);
+}
 
 /** Cheap, synchronous answer for UI that must render immediately. */
 export function isAndroidShell(): boolean {
@@ -82,33 +96,54 @@ async function loadBridge(): Promise<LoadedBridge | null> {
 
   const cap = (window as unknown as { Capacitor?: CapacitorLike }).Capacitor;
   if (!cap?.isNativePlatform?.() || !cap?.registerPlugin) {
+    bridgeLoadError = 'Capacitor native runtime was not detected.';
     cached = null;
     return cached;
   }
 
+  const headers = Array.isArray(cap.PluginHeaders)
+    ? cap.PluginHeaders.map((header) => header.name).filter(Boolean).join(', ').slice(0, 120)
+    : 'none reported';
+  const failures: string[] = [];
   try {
     const module = await import('@capacitor/core');
-    const plugin = module.registerPlugin(NATIVE_PLUGIN_NAME) as unknown as Record<
+    const proxy = module.registerPlugin(NATIVE_PLUGIN_NAME) as unknown as Record<
       string,
       (...args: unknown[]) => unknown
     >;
-    if (typeof plugin?.bridgeInfo !== 'function') {
-      cached = null;
-      return cached;
+    const exported = cap.Plugins?.[NATIVE_PLUGIN_NAME];
+    const candidates = [
+      { label: 'Capacitor registered proxy', plugin: proxy },
+      ...(exported && exported !== proxy ? [{ label: 'native plugin export', plugin: exported }] : []),
+    ];
+
+    for (const candidate of candidates) {
+      try {
+        if (typeof candidate.plugin?.bridgeInfo !== 'function') {
+          throw new Error('bridgeInfo method is missing');
+        }
+        const probe = (await withTimeout(
+          Promise.resolve(candidate.plugin.bridgeInfo()) as Promise<{ pluginVersion?: string }>,
+        )) as { pluginVersion?: string };
+        if (!probe || typeof probe !== 'object') throw new Error('bridgeInfo returned no data');
+        cached = {
+          plugin: candidate.plugin,
+          platform: (module.Capacitor.getPlatform() as 'android' | 'ios' | 'web') ?? 'web',
+          version: probe.pluginVersion ?? null,
+        };
+        bridgeLoadError = null;
+        return cached;
+      } catch (error) {
+        failures.push(`${candidate.label}: ${errorText(error)}`);
+      }
     }
-    const probe = (await withTimeout(
-      plugin.bridgeInfo() as Promise<{ pluginVersion?: string }>,
-    )) as { pluginVersion?: string };
-    cached = {
-      plugin,
-      platform: (module.Capacitor.getPlatform() as 'android' | 'ios' | 'web') ?? 'web',
-      version: probe?.pluginVersion ?? null,
-    };
-    return cached;
-  } catch {
-    cached = null;
-    return cached;
+    bridgeLoadError = `${failures.join(' | ')}. Plugin headers: ${headers}`.slice(0, 420);
+  } catch (error) {
+    bridgeLoadError = `${errorText(error)}. Plugin headers: ${headers}`.slice(0, 420);
   }
+
+  cached = null;
+  return cached;
 }
 
 /** Runtime facts for the diagnostics screen. Never throws. */
@@ -124,7 +159,7 @@ export async function nativeRuntime(): Promise<NativeRuntimeInfo> {
       pluginVersion: null,
       userAgent,
       reason: inShell
-        ? `The ${NATIVE_PLUGIN_NAME} plugin did not register. This build would show native features as unavailable.`
+        ? `The ${NATIVE_PLUGIN_NAME} plugin did not register. ${bridgeLoadError ?? 'No diagnostic detail was returned.'}`
         : 'Running in a browser, so only the web fallbacks are available.',
     };
   }

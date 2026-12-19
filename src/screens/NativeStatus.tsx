@@ -28,6 +28,7 @@ import { Header } from '../components/chrome';
 import { Button } from '../components/ui';
 import {
   collectNativeStatus,
+  resetNativeBridgeCache,
   installSpeechEventBridge,
   speechEventsInstalled,
   type NativeDiagnostics,
@@ -350,6 +351,7 @@ export default function NativeStatus() {
 
   const load = useCallback(async () => {
     setBusy(true);
+    resetNativeBridgeCache();
     try {
       const wired = await installSpeechEventBridge();
       setEventsWired(wired);

@@ -9,7 +9,7 @@
  * but that nobody has run on hardware yet.
  */
 
-import { nativeRuntime, subscribeNativeEvent } from './bridge';
+import { nativeRuntime, resetNativeBridgeCache, subscribeNativeEvent } from './bridge';
 import { deviceInfoBridge } from './device';
 import { permissionBridge, FEATURE_PERMISSIONS } from './permissions';
 import { mediaAccessBridge } from './media';
@@ -35,7 +35,7 @@ export const nativeBridges = {
   secureStorage: secureStorageBridge,
 };
 
-export { FEATURE_PERMISSIONS, nativeRuntime, handleNativeSpeechEvent };
+export { FEATURE_PERMISSIONS, nativeRuntime, resetNativeBridgeCache, handleNativeSpeechEvent };
 
 let speechSubscription: (() => void) | null = null;
 
