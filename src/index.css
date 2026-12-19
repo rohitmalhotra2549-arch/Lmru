@@ -12509,10 +12509,20 @@ main#main-content:focus {
   display: flex;
   gap: 8px;
   align-items: stretch;
+  width: 100%;
+}
+
+/* Global .btn defaults to width: 100%; don't let it collapse the credential
+   input when both controls share this row on a narrow phone screen. */
+.claude-proxy-row > .btn {
+  flex: 0 0 auto;
+  width: auto;
+  white-space: nowrap;
 }
 
 .claude-proxy-row .text-input {
-  flex: 1;
+  flex: 1 1 0%;
+  width: 0;
   min-width: 0;
   font-size: 12px;
   padding: 8px 10px;
