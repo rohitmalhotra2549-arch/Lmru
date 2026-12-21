@@ -21,12 +21,13 @@
  */
 
 import { chromium } from 'playwright';
+import { openGalleryCoreHarness } from './qa-gallery-harness.mjs';
 import fs from 'node:fs';
 
 const OUT = '/home/user/qa/gallery-permissions';
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
-const BASE = 'http://127.0.0.1:5173';
+const BASE = process.env.LMRU_QA_BASE ?? 'http://127.0.0.1:5173';
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 2 });
@@ -42,7 +43,6 @@ const check = (name, pass, detail = '') => {
   results.push(`${pass ? 'PASS' : 'FAIL'} — ${name}${detail ? ` (${detail})` : ''}`);
   fs.writeFileSync('/tmp/qa-gallery-permissions.txt', results.join('\n'));
 };
-const wait = (ms = 400) => page.waitForTimeout(ms);
 
 await page.route('**', async (route) => {
   const url = route.request().url();
@@ -52,22 +52,7 @@ await page.route('**', async (route) => {
 });
 
 /* bootstrap */
-await page.goto(`${BASE}/?qa=1`, { waitUntil: 'networkidle' });
-await page.evaluate(() => localStorage.clear());
-await page.reload({ waitUntil: 'networkidle' });
-await page.evaluate(() => localStorage.setItem('lmru.onboarding.done', '1'));
-await page.evaluate(() => localStorage.setItem('lmru.local.onboarding.done', '1'));
-await page.reload({ waitUntil: 'networkidle' });
-await wait(500);
-const createBtn = page.getByRole('button', { name: 'Create an account' });
-if (await createBtn.count()) {
-  await createBtn.click();
-  await page.fill('#name', 'QA Gallery');
-  await page.fill('#email', 'qa.gallery@example.com');
-  await page.fill('#password', 'secret1');
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await wait(900);
-}
+await openGalleryCoreHarness(page);
 
 const hasFacade = await page.evaluate(() => Boolean(window.__lmruGallery?.computeAccess));
 check('the gallery access ladder is published to the page', hasFacade);

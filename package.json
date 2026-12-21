@@ -8,6 +8,11 @@
     "build": "tsc -b && vite build",
     "cap:sync:android": "cap sync android && node scripts/register-native-plugin.mjs",
     "lint": "oxlint",
+    "qa:gallery": "node scripts/run-gallery-qa.mjs",
+    "qa:gallery:scanner": "node scripts/run-gallery-qa.mjs --scanner",
+    "qa:gallery:dedupe": "node scripts/run-gallery-qa.mjs --dedupe",
+    "qa:gallery:ui": "node scripts/run-gallery-qa.mjs --ui",
+    "qa:gallery:all": "node scripts/run-gallery-qa.mjs --all",
     "preview": "vite preview"
   },
   "dependencies": {

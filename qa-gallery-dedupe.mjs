@@ -13,12 +13,12 @@
  */
 
 import { chromium } from 'playwright';
+import { openGalleryCoreHarness } from './qa-gallery-harness.mjs';
 import fs from 'node:fs';
 
 const OUT = '/home/user/qa/gallery-dedupe';
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
-const BASE = 'http://127.0.0.1:5173';
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 2 });
@@ -26,27 +26,12 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('console', (m) => m.type() === 'error' && errors.push(`CONSOLE: ${m.text()}`));
 page.on('pageerror', (e) => errors.push(`PAGEERROR: ${e.message}`));
-const wait = (ms = 400) => page.waitForTimeout(ms);
 const results = [];
 const check = (name, pass, detail = '') => {
   results.push(`${pass ? 'PASS' : 'FAIL'} — ${name}${detail ? ` (${detail})` : ''}`);
 };
 
-await page.goto(`${BASE}/?qa=1`, { waitUntil: 'networkidle' });
-await page.evaluate(() => localStorage.clear());
-await page.reload({ waitUntil: 'networkidle' });
-await page.evaluate(() => localStorage.setItem('lmru.local.onboarding.done', '1'));
-await page.reload({ waitUntil: 'networkidle' });
-await wait(400);
-const createBtn = page.getByRole('button', { name: 'Create an account' });
-if (await createBtn.count()) {
-  await createBtn.click();
-  await page.fill('#name', 'QA Dedupe');
-  await page.fill('#email', 'qa.dedupe@example.com');
-  await page.fill('#password', 'secret1');
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await wait(800);
-}
+await openGalleryCoreHarness(page);
 
 /* ---- 1. the decision function, directly ---- */
 const decisions = await page.evaluate(() => {

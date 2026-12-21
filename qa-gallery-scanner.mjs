@@ -7,40 +7,26 @@
  */
 
 import { chromium } from 'playwright';
+import { openGalleryCoreHarness } from './qa-gallery-harness.mjs';
 import fs from 'node:fs';
 
 const OUT = '/home/user/qa/gallery-scanner';
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
-const BASE = 'http://127.0.0.1:5173';
-
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 2 });
 const page = await ctx.newPage();
 const errors = [];
 page.on('console', (m) => m.type() === 'error' && errors.push(`CONSOLE: ${m.text()}`));
 page.on('pageerror', (e) => errors.push(`PAGEERROR: ${e.message}`));
-const wait = (ms = 400) => page.waitForTimeout(ms);
 const results = [];
 const check = (name, pass, detail = '') => {
   results.push(`${pass ? 'PASS' : 'FAIL'} — ${name}${detail ? ` (${detail})` : ''}`);
 };
 
-await page.goto(`${BASE}/?qa=1`, { waitUntil: 'networkidle' });
-await page.evaluate(() => localStorage.clear());
-await page.reload({ waitUntil: 'networkidle' });
-await page.evaluate(() => localStorage.setItem('lmru.local.onboarding.done', '1'));
-await page.reload({ waitUntil: 'networkidle' });
-await wait(400);
-const createBtn = page.getByRole('button', { name: 'Create an account' });
-if (await createBtn.count()) {
-  await createBtn.click();
-  await page.fill('#name', 'QA Scan');
-  await page.fill('#email', 'qa.scan@example.com');
-  await page.fill('#password', 'secret1');
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await wait(800);
-}
+// A fresh browser context is the isolated storage boundary; no destructive
+// localStorage clearing/reload is needed before the scanner tests.
+await openGalleryCoreHarness(page);
 
 /* ---- 1. empty gallery ---- */
 const empty = await page.evaluate(async () => {
@@ -127,7 +113,15 @@ const cancelled = await page.evaluate(async () => {
   api.resetScanControl();
   api.clearIndex();
   const items = Array.from({ length: 200 }, (_, i) => ({ mediaId: 4000 + i, dateAdded: 1_700_000_000 + i }));
-  const provider = api.fake({ items });
+  const base = api.fake({ items });
+  const queriedCursors = [];
+  const provider = {
+    ...base,
+    async queryPage(cursor, limit) {
+      queriedCursors.push(cursor);
+      return base.queryPage(cursor, limit);
+    },
+  };
   const summary = await api.runScan({
     provider,
     pageSize: 50,
@@ -135,11 +129,27 @@ const cancelled = await page.evaluate(async () => {
       if (Object.keys(api.index()).length >= 50) api.cancelScan();
     },
   });
-  return { summary, count: Object.keys(api.index()).length, state: api.scanState() };
+  const countAtCancel = Object.keys(api.index()).length;
+  const stateAtCancel = api.scanState();
+  const resumed = await api.runScan({ provider, pageSize: 50 });
+  return {
+    summary,
+    countAtCancel,
+    stateAtCancel,
+    resumed,
+    finalCount: Object.keys(api.index()).length,
+    finalState: api.scanState(),
+    queriedCursors,
+  };
 });
 check('a cancelled scan reports cancelled', cancelled.summary.status === 'cancelled', cancelled.summary.status);
-check('a cancelled scan stopped near the boundary, not mid-page', cancelled.count >= 50 && cancelled.count < 200, String(cancelled.count));
-check('a cancelled scan keeps its cursor', Boolean(cancelled.state.cursor));
+check('a cancelled scan stopped at a committed page boundary', cancelled.countAtCancel === 50, String(cancelled.countAtCancel));
+check('a cancelled scan keeps its cursor', Boolean(cancelled.stateAtCancel.cursor));
+check('restarting after cancel resumes from the saved cursor', cancelled.queriedCursors[1] === cancelled.stateAtCancel.cursor, `${cancelled.queriedCursors[1]} vs ${cancelled.stateAtCancel.cursor}`);
+check('the resumed scan discovers only the remaining 150 items', cancelled.resumed.itemsDiscovered === 150, String(cancelled.resumed.itemsDiscovered));
+check('the resumed scan does not re-index the committed first page', cancelled.resumed.itemsSkipped === 0, String(cancelled.resumed.itemsSkipped));
+check('the resumed scan completes and indexes every item once', cancelled.resumed.status === 'complete' && cancelled.finalCount === 200, `${cancelled.resumed.status}, ${cancelled.finalCount}`);
+check('page count remains cumulative across cancellation', cancelled.finalState.pagesProcessed === 4, String(cancelled.finalState.pagesProcessed));
 
 /* ---- 6. permission withdrawn mid-scan ---- */
 const revoked = await page.evaluate(async () => {

@@ -12,7 +12,8 @@
  * It never promises a complete scan it did not finish: `status: 'complete'` is
  * only set when the provider reported no more pages *and* nothing failed. Any
  * early stop leaves `'partial'`, `'paused'` or `'cancelled'` with the cursor it
- * reached, so the next run continues rather than starting over.
+ * reached, so the next run continues rather than starting over. The cursor is
+ * advanced only after a full page has been committed to the index.
  *
  * It does not OCR anything. That is the next phase, and this one must be able to
  * say "I found 412 photos and stored nothing about what is in them" truthfully.
@@ -156,9 +157,13 @@ export async function runScan(options: ScanOptions = {}): Promise<GalleryScanSum
     failed: 0,
   };
 
-  // Resume from the stored cursor only when the previous run was interrupted;
-  // a finished scan starts again from the newest photo and skips by fingerprint.
-  let cursor = resume.status === 'partial' || resume.status === 'paused' ? resume.cursor : null;
+  // Resume from the stored cursor when the previous run stopped before seeing
+  // the whole library. A completed scan starts again from the newest photo and
+  // reconciles existing rows. Cancellation is also resumable: the last cursor
+  // is written only after a whole page has been committed.
+  const canResume =
+    resume.status === 'partial' || resume.status === 'paused' || resume.status === 'cancelled';
+  let cursor = canResume ? resume.cursor : null;
   let hasMore = true;
   let stopReason: string | null = null;
 
@@ -250,7 +255,7 @@ export async function runScan(options: ScanOptions = {}): Promise<GalleryScanSum
     saveScanState({
       status: 'scanning',
       cursor,
-      pagesProcessed: (resume.status === 'partial' || resume.status === 'paused' ? resume.pagesProcessed : 0) + counters.pages,
+      pagesProcessed: (canResume ? resume.pagesProcessed : 0) + counters.pages,
       itemsDiscovered: counters.discovered,
       itemsSkipped: counters.skipped,
       itemsFailed: counters.failed,
@@ -283,7 +288,7 @@ export async function runScan(options: ScanOptions = {}): Promise<GalleryScanSum
     cursor,
     lastScanAt: new Date().toISOString(),
     blockedReason: stopReason,
-    pagesProcessed: (resume.status === 'partial' || resume.status === 'paused' ? resume.pagesProcessed : 0) + counters.pages,
+    pagesProcessed: (canResume ? resume.pagesProcessed : 0) + counters.pages,
     itemsDiscovered: counters.discovered,
     itemsSkipped: counters.skipped,
     itemsFailed: counters.failed,
